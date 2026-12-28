@@ -1,44 +1,73 @@
 import streamlit as st
-from google import genai
-from google.genai import types
 from duckduckgo_search import DDGS
-from PIL import Image
-from io import BytesIO
 import io
 import contextlib
 import time
 import datetime
+import urllib.parse
 
 # --- SAYFA AYARLARI ---
-st.set_page_config(page_title="Cnclime v100 | Ultra AI", page_icon="🚀", layout="wide")
+st.set_page_config(page_title="Cnclime v101 | Anahtarsız Ultra AI", page_icon="🚀", layout="wide")
 
 # --- ÖZEL MODERN ARAYÜZ TASARIMI ---
 st.markdown("<style>.stChatMessage {border-radius: 14px; padding: 12px; margin-bottom: 10px; border: 1px solid rgba(128,128,128,0.2);} .stButton>button {border-radius: 10px; font-weight: bold;}</style>", unsafe_allow_html=True)
 
-# --- ARAÇLAR (TOOLS) ---
+# --- CANLI WEB ARAŞTIRMA MOTORU ---
 def internette_ara(sorgu: str) -> str:
-    """Güncel haberler, hava durumu, maç skorları veya bilinmeyen konularda canlı web araması yapar."""
     try:
-        sonuclar = DDGS().text(sorgu, region="tr-tr", max_results=5)
+        sonuclar = DDGS().text(sorgu, region="tr-tr", max_results=4)
         if not sonuclar:
-            return "İnternette bu konuyla ilgili net bir sonuç bulunamadı."
+            return ""
         metin = ""
         for s in sonuclar:
-            metin += f"Başlık: {s['title']}\nİçerik: {s['body']}\nKaynak: {s['href']}\n---\n"
+            metin += f"* **{s['title']}**: {s['body']} ([Kaynak]({s['href']}))\n"
         return metin
-    except Exception as e:
-        return f"İnternet araması sırasında hata: {e}"
+    except Exception:
+        return ""
 
-def guncel_tarih_saat() -> str:
-    """Şu anki güncel tarih ve saati döndürür."""
-    simdi = datetime.datetime.now()
-    return simdi.strftime("%d.%m.%Y %H:%M:%S")
+# --- ANAHTARSIZ YAPAY ZEKA & ARAŞTIRMA BEYNİ ---
+def akilli_cevap_uret(soru: str, kullanici: str, kisilik: str) -> str:
+    simdi = datetime.datetime.now().strftime("%d.%m.%Y %H:%M")
+    
+    # Güncel bilgi gerektiren kelimeler varsa önce interneti canlı tara
+    guncel_kelimeler = ["haber", "hava", "dolar", "euro", "altın", "maç", "skor", "kimdir", "nedir", "kaç", "fiyat", "bugün", "son dakika", "araştır"]
+    web_bilgisi = ""
+    if any(k in soru.lower() for k in guncel_kelimeler) or len(soru.split()) > 3:
+        web_bilgisi = internette_ara(soru)
+
+    sistem_mesaji = (
+        f"Senin adın Cnclime v101. Kullanıcının adı {kullanici}. Şu anki tarih/saat: {simdi}. "
+        f"Karakter tarzın: {kisilik}. "
+        "Asla ezber/kalıp cevap verme. Samimi, zeki ve Türkçe konuş. Ara sıra 'şef' diye hitap et. "
+        "Eğer aşağıda canlı internet arama sonuçları verilmişse, bu güncel bilgileri kullanarak net ve doğru cevap ver."
+    )
+
+    tam_istek = f"{sistem_mesaji}\n\n"
+    if web_bilgisi:
+        tam_istek += f"Canlı İnternet Araştırma Sonuçları:\n{web_bilgisi}\n\n"
+    tam_istek += f"Kullanıcı ({kullanici}): {soru}"
+
+    # 1. Önce ücretsiz yapay zeka sohbet motorunu dene
+    try:
+        yanit = DDGS().chat(tam_istek, model="gpt-4o-mini")
+        if yanit:
+            return yanit
+    except Exception:
+        pass
+
+    # 2. Sohbet motoru yoğun olursa doğrudan canlı internet araştırmasını sun
+    if web_bilgisi:
+        return f"🔍 **{kullanici}**, senin için interneti canlı taradım ve şunları buldum:\n\n{web_bilgisi}"
+    
+    yedek_ara = internette_ara(soru)
+    if yedek_ara:
+        return f"🔍 **{kullanici}**, internet araştırmamda şu bilgilere ulaştım:\n\n{yedek_ara}"
+    
+    return f"Selam {kullanici} şef! Şu an bağlantı biraz yoğun ama seninle konuşmak harika. Sorunu biraz daha detaylı yazar mısın?"
 
 # --- BELLEK YÖNETİMİ ---
 if 'user' not in st.session_state:
     st.session_state.user = ""
-if 'api_key' not in st.session_state:
-    st.session_state.api_key = ""
 if 'mesajlar' not in st.session_state:
     st.session_state.mesajlar = []
 if 'kisilik' not in st.session_state:
@@ -46,28 +75,15 @@ if 'kisilik' not in st.session_state:
 if 'hizli_soru' not in st.session_state:
     st.session_state.hizli_soru = ""
 
-# --- GİRİŞ EKRANI ---
+# --- GİRİŞ EKRANI (API ANAHTARI YOK!) ---
 if st.session_state.user == "":
-    st.title("🚀 Cnclime v100 — Ultra Yapay Zeka Platformu")
-    st.markdown("##### Sohbet Hafızası • Görsel & Dosya Analizi • Canlı Web Araştırması • Yapay Zeka Çizim • Kod Çalıştırıcı")
+    st.title("🚀 Cnclime v101 — Tamamen Ücretsiz Yapay Zeka")
+    st.markdown("##### API Anahtarı Yok • Yaş Sınırı Yok • Canlı İnternet Araştırması • Yapay Zeka Çizim • Kod Laboratuvarı")
     st.divider()
     
     c1, c2 = st.columns([2, 1])
     with c1:
         name = st.text_input("Adın nedir şef?", placeholder="Örn: Mehmet Emin")
-        varsayilan_key = ""
-        try:
-            if "GEMINI_API_KEY" in st.secrets:
-                varsayilan_key = st.secrets["GEMINI_API_KEY"]
-        except Exception:
-            varsayilan_key = ""
-            
-        api_input = st.text_input(
-            "Gemini API Anahtarı (Tüm Ultra özellikler için):", 
-            value=varsayilan_key,
-            type="password",
-            help="Google AI Studio'dan ücretsiz alabilirsin. Boş bırakırsan Canlı Web Arama modu açılır."
-        )
         kisilik_sec = st.selectbox("Asistan Karakteri Seç:", [
             "Samimi & Zeki Asistan",
             "Profesyonel Yazılım Mühendisi",
@@ -77,34 +93,29 @@ if st.session_state.user == "":
         if st.button("Sistemi Ateşle 🔥", use_container_width=True):
             if name.strip():
                 st.session_state.user = name.strip().title()
-                st.session_state.api_key = api_input.strip()
                 st.session_state.kisilik = kisilik_sec
                 st.balloons()
                 st.rerun()
             else:
                 st.warning("Lütfen önce adını gir şef!")
     with c2:
-        st.info("**v100 Yenilikleri:**\n- 📸 Fotoğraf & Dosya Yorumlama\n- 🌐 Otomatik Canlı Web Arama\n- 💻 Python Kod Çalıştırma Motoru\n- 🎨 Imagen 3 Görsel Üretimi\n- 📥 Sohbeti Dosya Olarak İndirme")
+        st.success("**%100 Ücretsiz & Anahtarsız:**\n- 💬 Akıllı Sohbet Motoru\n- 🌐 Canlı Web Araştırması\n- 🎨 Ücretsiz AI Görsel Çizimi\n- 💻 Python Kod Çalıştırıcı\n- 📥 Sohbet İndirme")
     st.stop()
 
 u_name = st.session_state.user
-u_api = st.session_state.api_key
 u_kisilik = st.session_state.kisilik
 
-# --- YAN MENÜ (KONTROL MERKEZİ) ---
+# --- YAN MENÜ ---
 with st.sidebar:
-    st.title("🚀 Cnclime v100")
-    st.caption(f"Kullanıcı: **{u_name}** | Mod: *{u_kisilik}*")
-    
-    if u_api:
-        st.success("🧠 Çekirdek: **Gemini 2.5 Flash Ultra**")
-    else:
-        st.warning("🌐 Çekirdek: **Web Arama Motoru**")
+    st.title("🚀 Cnclime v101")
+    st.caption(f"Kullanıcı: **{u_name}**")
+    st.success("⚡ Durum: **Anahtarsız Aktif**")
+    st.caption(f"Karakter: *{u_kisilik}*")
         
     st.divider()
     mod = st.radio("Modül Seçin:", [
-        "💬 Ultra Sohbet & Dosya Analizi", 
-        "🎨 Yapay Zeka Sanat Stüdyosu", 
+        "💬 Akıllı Sohbet & Araştırma", 
+        "🎨 Ücretsiz AI Görsel Stüdyosu", 
         "💻 Canlı Python Kod Laboratuvarı",
         "🌐 Derin Web Araştırmacısı",
         "👥 Cnclime Elite Ekibi"
@@ -112,7 +123,7 @@ with st.sidebar:
     
     st.divider()
     if st.session_state.mesajlar:
-        sohbet_metni = f"Cnclime v100 Sohbet Kaydı - Kullanıcı: {u_name}\n" + "="*40 + "\n\n"
+        sohbet_metni = f"Cnclime v101 Sohbet Kaydı - Kullanıcı: {u_name}\n" + "="*40 + "\n\n"
         for m in st.session_state.mesajlar:
             kim = u_name if m["rol"] == "user" else "Cnclime AI"
             sohbet_metni += f"[{kim}]:\n{m['icerik']}\n\n"
@@ -126,12 +137,9 @@ with st.sidebar:
         st.session_state.mesajlar = []
         st.rerun()
 
-# --- MOD 1: ULTRA SOHBET + FOTOĞRAF/DOSYA ANALİZİ ---
-if mod == "💬 Ultra Sohbet & Dosya Analizi":
-    st.subheader(f"💬 Hoş geldin {u_name}! Sor, fotoğraf yükle veya dosya analiz ettir.")
-    
-    with st.expander("📎 Fotoğraf veya Metin/Kod Dosyası Ekle (İsteğe Bağlı)"):
-        yuklenen_dosya = st.file_uploader("Bir görsel (PNG, JPG) veya kod/metin dosyası (TXT, PY, CSV) seç:", type=["png", "jpg", "jpeg", "txt", "py", "csv", "md"])
+# --- MOD 1: AKILLI SOHBET & CANLI ARAŞTIRMA ---
+if mod == "💬 Akıllı Sohbet & Araştırma":
+    st.subheader(f"💬 Hoş geldin {u_name}! Sor, araştırayım ve sohbet edelim.")
 
     for msg in st.session_state.mesajlar:
         with st.chat_message(msg["rol"]):
@@ -140,13 +148,13 @@ if mod == "💬 Ultra Sohbet & Dosya Analizi":
     if not st.session_state.mesajlar:
         b1, b2, b3 = st.columns(3)
         if b1.button("🌍 Bugün dünyada neler oldu?"):
-            st.session_state.hizli_soru = "Bugün Türkiye ve dünyada öne çıkan en güncel haberleri araştırıp özetler misin?"
+            st.session_state.hizli_soru = "Bugün Türkiye ve dünyada öne çıkan güncel haberleri araştırıp özetler misin?"
             st.rerun()
         if b2.button("🐍 Bana mini bir oyun kodu yaz"):
-            st.session_state.hizli_soru = "Python ile terminalde oynanan çok eğlenceli, kısa bir macera oyunu kodu yaz."
+            st.session_state.hizli_soru = "Python ile terminalde oynanan çok eğlenceli, kısa bir sayı tahmin veya macera oyunu kodu yaz."
             st.rerun()
         if b3.button("🧠 Beni şaşırtacak bir bilgi ver"):
-            st.session_state.hizli_soru = "Bilim veya uzay hakkında az bilinen, zihin açıcı 3 ilginç gerçek anlat."
+            st.session_state.hizli_soru = "Uzay veya teknoloji hakkında az bilinen 3 ilginç gerçek anlat."
             st.rerun()
 
     u_input = st.chat_input("Mesajını yaz şef...")
@@ -155,72 +163,68 @@ if mod == "💬 Ultra Sohbet & Dosya Analizi":
         st.session_state.hizli_soru = ""
 
     if u_input:
-        ek_bilgi = ""
-        yuklu_gorsel = None
-        
-        if yuklenen_dosya is not None:
-            if yuklenen_dosya.type.startswith("image/"):
-                yuklu_gorsel = Image.open(yuklenen_dosya)
-                ek_bilgi = f" *(Görsel eklendi: {yuklenen_dosya.name})*"
-            else:
-                dosya_icerik = yuklenen_dosya.read().decode("utf-8", errors="ignore")
-                ek_bilgi = f"\n\n📄 **Eklenen Dosya ({yuklenen_dosya.name}):**\n```\n{dosya_icerik[:4000]}\n```"
-
-        tam_kullanici_mesaji = u_input + ek_bilgi
-        st.session_state.mesajlar.append({"rol": "user", "icerik": tam_kullanici_mesaji})
-        
+        st.session_state.mesajlar.append({"rol": "user", "icerik": u_input})
         with st.chat_message("user"):
-            st.markdown(tam_kullanici_mesaji)
-            if yuklu_gorsel:
-                st.image(yuklu_gorsel, width=300)
+            st.markdown(u_input)
 
         with st.chat_message("assistant"):
-            if u_api:
-                try:
-                    client = genai.Client(api_key=u_api)
-                    sistem_talimati = (
-                        f"Senin adın Cnclime v100. Kullanıcının adı {u_name}. "
-                        f"Benimseyeceğin kişilik tarzı: {u_kisilik}. "
-                        "Asla ezber/kalıp cevap verme. Konuşma geçmişini hatırla. "
-                        "Güncel olaylar, hava durumu, fiyatlar veya tarih/saat sorulursa mutlaka 'internette_ara' veya 'guncel_tarih_saat' araçlarını kullan. "
-                        "Görsel veya dosya yüklendiyse detaylıca analiz et."
-                    )
+            with st.spinner("Düşünüyorum ve interneti tarıyorum..."):
+                tam_cevap = akilli_cevap_uret(u_input, u_name, u_kisilik)
 
-                    gecmis_icerikler = []
-                    for m in st.session_state.mesajlar[:-1]:
-                        rol_adi = "user" if m["rol"] == "user" else "model"
-                        gecmis_icerikler.append(types.Content(role=rol_adi, parts=[types.Part.from_text(text=m["icerik"])]))
+            yer_tutucu = st.empty()
+            akan_metin = ""
+            for kelime in tam_cevap.split(" "):
+                akan_metin += kelime + " "
+                yer_tutucu.markdown(akan_metin + "▌")
+                time.sleep(0.015)
+            yer_tutucu.markdown(tam_cevap)
+            st.session_state.mesajlar.append({"rol": "assistant", "icerik": tam_cevap})
 
-                    son_parcalar = [types.Part.from_text(text=tam_kullanici_mesaji)]
-                    if yuklu_gorsel:
-                        son_parcalar.append(yuklu_gorsel)
-                    gecmis_icerikler.append(types.Content(role="user", parts=son_parcalar))
+# --- MOD 2: ÜCRETSİZ AI GÖRSEL STÜDYOSU ---
+elif mod == "🎨 Ücretsiz AI Görsel Stüdyosu":
+    st.subheader("🎨 Ücretsiz Yapay Zeka Görsel Stüdyosu")
+    st.write(f"Hayalindeki sahneyi tarif et {u_name}, sıfırdan çizeyim! (İngilizce yazarsan daha süper çizer)")
+    
+    tarif = st.text_input("Görsel tarifi:", placeholder="Örn: futuristic cat flying over Istanbul at night, cyberpunk style")
 
-                    with st.spinner("Cnclime v100 düşünüyor ve kaynakları tarıyor..."):
-                        response = client.models.generate_content(
-                            model="gemini-2.5-flash",
-                            contents=gecmis_icerikler,
-                            config=types.GenerateContentConfig(
-                                system_instruction=sistem_talimati,
-                                tools=[internette_ara, guncel_tarih_saat],
-                                temperature=0.7
-                            )
-                        )
-                        tam_cevap = response.text
+    if st.button("Görseli Üret ✨", use_container_width=True):
+        if not tarif.strip():
+            st.warning("Önce ne çizmemi istediğini yazmalısın şef!")
+        else:
+            with st.spinner("Yapay zeka çiziyor, birkaç saniye bekle..."):
+                kodlu_tarif = urllib.parse.quote(tarif.strip())
+                gorsel_url = f"https://pollinations.ai{kodlu_tarif}?width=1024&height=576&nologo=true"
+                st.image(gorsel_url, caption=f"Cnclime Sanat Stüdyosu: {tarif}", use_container_width=True)
+                st.success("Çizim tamamlandı şef! Sağ tıklayıp kaydedebilirsin.")
 
-                    yer_tutucu = st.empty()
-                    akan_metin = ""
-                    for kelime in tam_cevap.split(" "):
-                        akan_metin += kelime + " "
-                        yer_tutucu.markdown(akan_metin + "▌")
-                        time.sleep(0.015)
-                    yer_tutucu.markdown(tam_cevap)
-                    st.session_state.mesajlar.append({"rol": "assistant", "icerik": tam_cevap})
+# --- MOD 3: CANLI PYTHON KOD LABORATUVARI ---
+elif mod == "💻 Canlı Python Kod Laboratuvarı":
+    st.subheader("💻 Canlı Python Kod Laboratuvarı")
+    st.write(f"Burada doğrudan Python kodu yazıp çalıştırabilirsin {u_name}!")
+    
+    ornek_kod = "for i in range(1, 6):\n    print(f'{i}. adım: Cnclime v101 tam güçle çalışıyor! 🚀')"
+    kod_alani = st.text_area("Python Kodun:", value=ornek_kod, height=180)
+    
+    if st.button("▶️ Kodu Çalıştır", use_container_width=True):
+        cikti = io.StringIO()
+        try:
+            guvenli_ortam = {
+                "__builtins__": {
+                    "print": print, "range": range, "len": len, "sum": sum,
+                    "min": min, "max": max, "abs": abs, "round": round,
+                    "sorted": sorted, "list": list, "dict": dict,
+                    "str": str, "int": int, "float": float
+                }
+            }
+            with contextlib.redirect_stdout(cikti):
+                exec(kod_alani, guvenli_ortam)
+            sonuc_metni = cikti.getvalue()
+            st.success("Kod başarıyla çalıştı!")
+            st.code(sonuc_metni if sonuc_metni else "(Çıktı üretilmedi)", language="text")
+        except Exception as e:
+            st.error(f"Kodda hata var şef: {e}")
 
-                except Exception as e:
-                    hata_msg = f"Sistem hatası şef: `{e}`"
-                    st.error(hata_msg)
-                    st.session_state.mesajlar.append({"rol": "assistant", "icerik": hata_msg})
-            else:
-                with st.spinner("Canlı web araması yapılıyor..."):
-                    sonuc = internette_ara(u_input)
+# --- MOD 4: DERİN WEB ARAŞTIRMACISI ---
+elif mod == "🌐 Derin Web Araştırmacısı":
+    st.subheader("🌐 Canlı İnternet & Haber Araştırmacısı")
+
