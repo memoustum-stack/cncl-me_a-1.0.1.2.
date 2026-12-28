@@ -29,7 +29,6 @@ def internette_ara(sorgu: str) -> str:
 def akilli_cevap_uret(soru: str, kullanici: str, kisilik: str) -> str:
     simdi = datetime.datetime.now().strftime("%d.%m.%Y %H:%M")
     
-    # Güncel bilgi gerektiren kelimeler varsa önce interneti canlı tara
     guncel_kelimeler = ["haber", "hava", "dolar", "euro", "altın", "maç", "skor", "kimdir", "nedir", "kaç", "fiyat", "bugün", "son dakika", "araştır"]
     web_bilgisi = ""
     if any(k in soru.lower() for k in guncel_kelimeler) or len(soru.split()) > 3:
@@ -47,7 +46,6 @@ def akilli_cevap_uret(soru: str, kullanici: str, kisilik: str) -> str:
         tam_istek += f"Canlı İnternet Araştırma Sonuçları:\n{web_bilgisi}\n\n"
     tam_istek += f"Kullanıcı ({kullanici}): {soru}"
 
-    # 1. Önce ücretsiz yapay zeka sohbet motorunu dene
     try:
         yanit = DDGS().chat(tam_istek, model="gpt-4o-mini")
         if yanit:
@@ -55,7 +53,6 @@ def akilli_cevap_uret(soru: str, kullanici: str, kisilik: str) -> str:
     except Exception:
         pass
 
-    # 2. Sohbet motoru yoğun olursa doğrudan canlı internet araştırmasını sun
     if web_bilgisi:
         return f"🔍 **{kullanici}**, senin için interneti canlı taradım ve şunları buldum:\n\n{web_bilgisi}"
     
@@ -75,7 +72,7 @@ if 'kisilik' not in st.session_state:
 if 'hizli_soru' not in st.session_state:
     st.session_state.hizli_soru = ""
 
-# --- GİRİŞ EKRANI (API ANAHTARI YOK!) ---
+# --- GİRİŞ EKRANI ---
 if st.session_state.user == "":
     st.title("🚀 Cnclime v101 — Tamamen Ücretsiz Yapay Zeka")
     st.markdown("##### API Anahtarı Yok • Yaş Sınırı Yok • Canlı İnternet Araştırması • Yapay Zeka Çizim • Kod Laboratuvarı")
@@ -227,4 +224,8 @@ elif mod == "💻 Canlı Python Kod Laboratuvarı":
 # --- MOD 4: DERİN WEB ARAŞTIRMACISI ---
 elif mod == "🌐 Derin Web Araştırmacısı":
     st.subheader("🌐 Canlı İnternet & Haber Araştırmacısı")
-
+    konu = st.text_input("Araştırmak istediğin konu nedir?", placeholder="Örn: Yapay zeka alanındaki son gelişmeler")
+    if st.button("İnterneti Tara 🔍"):
+        if konu.strip():
+            with st.spinner("Web kaynakları taranıyor..."):
+                ham_veri = internette_ara(konu)
