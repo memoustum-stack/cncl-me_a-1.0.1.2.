@@ -1,6 +1,4 @@
-**`requirements.txt` dosyası:** GitHub'daki `requirements.txt` dosyasında tam olarak şu 4 satırın yazdığından emin ol:
-   ```text
-   streamlit
-   google-genai
-   duckduckgo-search
-   pillow
+streamlit
+google-genai
+duckduckgo-search
+pillow
