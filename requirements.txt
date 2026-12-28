@@ -1,2 +1,8 @@
+### 2. Dosya: `requirements.txt`
+GitHub depondaki `requirements.txt` dosyasının içeriğini şu 4 satırla güncelle:
+
+```text
 streamlit
-wikipedia
+google-genai
+duckduckgo-search
+pillow
