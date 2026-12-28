@@ -4,6 +4,8 @@ from google.genai import types
 from duckduckgo_search import DDGS
 from PIL import Image
 from io import BytesIO
+import io
+import contextlib
 import time
 import datetime
 
@@ -11,11 +13,11 @@ import datetime
 st.set_page_config(page_title="Cnclime v100 | Ultra AI", page_icon="🚀", layout="wide")
 
 # --- ÖZEL MODERN ARAYÜZ TASARIMI ---
-st.markdown("<style>.stChatMessage {border-radius: 14px; padding: 12px; margin-bottom: 10px; border: 1px solid rgba(128,128,128,0.2);} .stButton>button {border-radius: 10px; font-weight: bold; transition: 0.3s;}</style>", unsafe_allow_html=True)
+st.markdown("<style>.stChatMessage {border-radius: 14px; padding: 12px; margin-bottom: 10px; border: 1px solid rgba(128,128,128,0.2);} .stButton>button {border-radius: 10px; font-weight: bold;}</style>", unsafe_allow_html=True)
 
 # --- ARAÇLAR (TOOLS) ---
 def internette_ara(sorgu: str) -> str:
-    """Güncel haberler, hava durumu, maç skorları, döviz kurları veya bilinmeyen konularda canlı web araması yapar."""
+    """Güncel haberler, hava durumu, maç skorları veya bilinmeyen konularda canlı web araması yapar."""
     try:
         sonuclar = DDGS().text(sorgu, region="tr-tr", max_results=5)
         if not sonuclar:
@@ -41,6 +43,8 @@ if 'mesajlar' not in st.session_state:
     st.session_state.mesajlar = []
 if 'kisilik' not in st.session_state:
     st.session_state.kisilik = "Samimi & Zeki Asistan"
+if 'hizli_soru' not in st.session_state:
+    st.session_state.hizli_soru = ""
 
 # --- GİRİŞ EKRANI ---
 if st.session_state.user == "":
@@ -51,7 +55,13 @@ if st.session_state.user == "":
     c1, c2 = st.columns([2, 1])
     with c1:
         name = st.text_input("Adın nedir şef?", placeholder="Örn: Mehmet Emin")
-        varsayilan_key = st.secrets.get("GEMINI_API_KEY", "") if "GEMINI_API_KEY" in st.secrets else ""
+        varsayilan_key = ""
+        try:
+            if "GEMINI_API_KEY" in st.secrets:
+                varsayilan_key = st.secrets["GEMINI_API_KEY"]
+        except Exception:
+            varsayilan_key = ""
+            
         api_input = st.text_input(
             "Gemini API Anahtarı (Tüm Ultra özellikler için):", 
             value=varsayilan_key,
@@ -74,7 +84,7 @@ if st.session_state.user == "":
             else:
                 st.warning("Lütfen önce adını gir şef!")
     with c2:
-        st.info("**v100 Yenilikleri:**\n- 📸 Fotoğraf & PDF Yorumlama\n- 🌐 Otomatik Canlı Web Arama\n- 💻 Python Kod Çalıştırma Motoru\n- 🎨 Imagen 3 Görsel Üretimi\n- 📥 Sohbeti Dosya Olarak İndirme")
+        st.info("**v100 Yenilikleri:**\n- 📸 Fotoğraf & Dosya Yorumlama\n- 🌐 Otomatik Canlı Web Arama\n- 💻 Python Kod Çalıştırma Motoru\n- 🎨 Imagen 3 Görsel Üretimi\n- 📥 Sohbeti Dosya Olarak İndirme")
     st.stop()
 
 u_name = st.session_state.user
@@ -101,7 +111,6 @@ with st.sidebar:
     ])
     
     st.divider()
-    # Sohbeti indirme özelliği
     if st.session_state.mesajlar:
         sohbet_metni = f"Cnclime v100 Sohbet Kaydı - Kullanıcı: {u_name}\n" + "="*40 + "\n\n"
         for m in st.session_state.mesajlar:
@@ -121,16 +130,13 @@ with st.sidebar:
 if mod == "💬 Ultra Sohbet & Dosya Analizi":
     st.subheader(f"💬 Hoş geldin {u_name}! Sor, fotoğraf yükle veya dosya analiz ettir.")
     
-    # Dosya / Görsel Yükleme Alanı
     with st.expander("📎 Fotoğraf veya Metin/Kod Dosyası Ekle (İsteğe Bağlı)"):
         yuklenen_dosya = st.file_uploader("Bir görsel (PNG, JPG) veya kod/metin dosyası (TXT, PY, CSV) seç:", type=["png", "jpg", "jpeg", "txt", "py", "csv", "md"])
 
-    # Geçmiş mesajları göster
     for msg in st.session_state.mesajlar:
         with st.chat_message(msg["rol"]):
             st.markdown(msg["icerik"])
 
-    # Hızlı örnek butonları (sohbet boşsa görünür)
     if not st.session_state.mesajlar:
         b1, b2, b3 = st.columns(3)
         if b1.button("🌍 Bugün dünyada neler oldu?"):
@@ -144,7 +150,7 @@ if mod == "💬 Ultra Sohbet & Dosya Analizi":
             st.rerun()
 
     u_input = st.chat_input("Mesajını yaz şef...")
-    if "hizli_soru" in st.session_state and st.session_state.hizli_soru:
+    if st.session_state.hizli_soru:
         u_input = st.session_state.hizli_soru
         st.session_state.hizli_soru = ""
 
