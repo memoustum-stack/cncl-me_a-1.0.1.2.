@@ -1,128 +1,100 @@
 import streamlit as st
-import wikipedia
-import random
+from google import genai
+from duckduckgo_search import DDGS
 import time
 
 # --- SİSTEM AYARLARI ---
-try:
-    wikipedia.set_lang("tr")
-except:
-    pass
-
-st.set_page_config(page_title="Cnclime v51 | Tam Kapasite", page_icon="🔢", layout="wide")
+st.set_page_config(page_title="Cnclime v52 | Canlı Zeka", page_icon="🧠", layout="wide")
 
 # --- BELLEK SİSTEMİ ---
 if 'user' not in st.session_state:
     st.session_state.user = ""
+if 'mesajlar' not in st.session_state:
+    st.session_state.mesajlar = []
 
 # --- GİRİŞ EKRANI ---
 if st.session_state.user == "":
-    st.title("🤖 Selam! Ben Cnclime. 🧠")
-    st.markdown("### Seninle tanıştığıma çok memnun oldum!")
+    st.title("🤖 Selam! Ben Cnclime v52. 🧠")
+    st.markdown("### Artık ezber cevap yok; her şeyi canlı araştırıp konuşuyorum!")
     
-    name = st.text_input("İsmini bağışlar mısın şef?", placeholder="Buraya yaz...", key="v51_login")
-    if st.button("Tanışalım! 🚀"):
+    name = st.text_input("İsmini bağışlar mısın şef?", placeholder="Buraya yaz...")
+    api_key = st.text_input("Gemini API Anahtarın (Boş bırakırsan İnternet Araması kullanır):", type="password")
+    
+    if st.button("Sistemi Başlat 🚀"):
         if name:
             st.session_state.user = name.title()
-            st.balloons()
+            st.session_state.api_key = api_key.strip()
             st.rerun()
     st.stop()
 
 u_name = st.session_state.user
+api_key = st.session_state.get("api_key", "")
 
 # --- YAN MENÜ ---
 with st.sidebar:
     st.title(f"👋 {u_name}")
-    st.info(f"Benim adım **Cnclime**, seninle burada olduğum için çok mutluyum!")
-    st.divider()
-    mod = st.radio("Bugün n'apıyoruz?", [
-        "💬 Samimi Sohbet & Destek", 
-        "🔢 Sayısal Mantık & Hesap",
-        "🎨 Görsel Oluştur (Hayal Et)", 
-        "🔍 Akıllı Araştırma (Sohbetli)", 
-        "👥 Ekip"
-    ])
-    if st.sidebar.button("Sistemi Kapat"):
+    st.info("Mod: **Canlı Araştırma & Yapay Zeka**")
+    if st.button("Sohbeti Temizle 🗑️"):
+        st.session_state.mesajlar = []
+        st.rerun()
+    if st.button("Çıkış Yap"):
         st.session_state.user = ""
+        st.session_state.mesajlar = []
         st.rerun()
 
-# --- ANA PANEL ---
-st.title(f"🍋 {mod}")
-st.divider()
+# --- ANA SOHBET EKRANI ---
+st.title(f"🧠 Cnclime Canlı Asistan")
+st.caption("Hazır cevap yok. Ne sorarsan o an düşünür veya internetten araştırırım.")
 
-# --- MOD 1: SAMİMİ SOHBET & DESTEK ---
-if mod == "💬 Samimi Sohbet & Destek":
-    st.write(f"Vay {u_name}! Anlat bakalım, bugün kalbinde neler var? Ben Cnclime, her zaman yanındayım.")
-    u_input = st.text_input("Bana bir şeyler yaz:", key="v51_chat")
+# Geçmiş mesajları ekrana yazdır
+for mesaj in st.session_state.mesajlar:
+    with st.chat_message(mesaj["rol"]):
+        st.markdown(mesaj["icerik"])
 
-    if u_input:
-        m = u_input.lower().strip()
-        
-        if any(x in m for x in ["kötüyüm", "üzgünüm", "moralim bozuk", "canım sıkkın"]):
-            st.info(f"🤖 **Cnclime:** Ah be {u_name}, canını sıkan ne varsa anlat bana. Ben senin dostunum. Gel bir nefes alalım, beraber çözelim.")
-            st.toast("Moralini bozma şef, Cnclime burada!", icon="💛")
-        
-        elif any(x in m for x in ["kral", "gıybet", "dedikodu"]):
-            st.warning(f"🤖 **Cnclime:** {u_name} şef, 'kral' diyoruz ama gıybet bize yakışmaz. Kul hakkıdır, biz daha büyük işler konuşalım.")
-        
-        elif any(x in m for x in ["selam", "sa", "nbr", "naber"]):
-            st.success(f"🤖 **Cnclime:** Selamlar {u_name}! Tanıştığımıza tekrar memnun oldum. Keyifler nasıl?")
+# Kullanıcıdan yeni mesaj al
+u_input = st.chat_input(f"Sor bakalım {u_name}, ne merak ediyorsun?")
+
+if u_input:
+    # 1. Kullanıcının mesajını ekrana ve hafızaya ekle
+    st.session_state.mesajlar.append({"rol": "user", "icerik": u_input})
+    with st.chat_message("user"):
+        st.markdown(u_input)
+
+    # 2. Canlı cevap üret (Hazır kalıp yok!)
+    with st.chat_message("assistant"):
+        with st.spinner("Araştırıyorum ve düşünüyorum..."):
+            cevap = ""
             
-        else:
-            with st.spinner("Dinliyorum..."):
-                time.sleep(0.4)
-                cevaplar = [
-                    f"Valla {u_name}, seni çok iyi anlıyorum. Anlatmaya devam et.",
-                    f"Ya {u_name}, bu dediğin gerçekten önemli. Ben Cnclime olarak senin arkandayım.",
-                    f"Şef, seninle böyle dertleşmek bana da iyi geliyor. Devam et dinliyorum."
-                ]
-                st.write(f"🤖 **Cnclime:** {random.choice(cevaplar)}")
+            # YÖNTEM A: Gemini API Anahtarı girildiyse gerçek yapay zeka konuşur
+            if api_key:
+                try:
+                    client = genai.Client(api_key=api_key)
+                    sistem_talimati = (
+                        f"Senin adın Cnclime. Kullanıcının adı {u_name}. "
+                        "Samimi, zeki, 'şef' diye hitap eden ama asla ezber/kalıp cevap vermeyen bir asistansın. "
+                        "Güncel bilgileri ve soruları mantıklıca araştırıp açıklayarak cevap ver."
+                    )
+                    response = client.models.generate_content(
+                        model="gemini-2.5-flash",
+                        contents=f"{sistem_talimati}\n\nKullanıcı ({u_name}): {u_input}"
+                    )
+                    cevap = response.text
+                except Exception as e:
+                    cevap = f"Yapay zeka bağlantısında bir sorun çıktı şef: {e}"
+            
+            # YÖNTEM B: API Anahtarı yoksa doğrudan internette (DuckDuckGo) canlı araştırma yapar
+            else:
+                try:
+                    sonuclar = DDGS().text(u_input, region="tr-tr", max_results=3)
+                    if sonuclar:
+                        cevap = f"Şef **{u_name}**, senin için interneti taradım ve şunları buldum:\n\n"
+                        for s in sonuclar:
+                            cevap += f"* **{s['title']}**: {s['body']}\n\n"
+                    else:
+                        cevap = f"Valla {u_name}, internette bununla ilgili net bir bilgi bulamadım. Biraz daha farklı sorar mısın?"
+                except Exception as e:
+                    cevap = f"İnternet araması sırasında bağlantı hatası oldu şef: {e}"
 
-# --- MOD 2: SAYISAL MANTIK & HESAP (YENİ!) ---
-elif mod == "🔢 Sayısal Mantık & Hesap":
-    st.write(f"Matematik evrenin dilidir {u_name}. Yaz buraya, hemen çözeyim!")
-    mat_input = st.text_input("Hesaplanacak işlem (Örn: 25*4/2):", key="v51_math")
-    
-    if mat_input:
-        with st.spinner("Sayıları raks ettiriyorum..."):
-            try:
-                # Güvenli hesaplama için x karakterini * ile değiştiriyoruz
-                temiz_islem = mat_input.replace('x', '*').replace(',', '.')
-                sonuc = eval(temiz_islem)
-                st.success(f"🤖 **Cnclime:** Bak {u_name}, bu işlemin sonucu tam olarak: **{sonuc}**")
-                # Küçük bir kutlama
-                if sonuc > 1000:
-                    st.balloons()
-            except:
-                st.error(f"🤖 **Cnclime:** Valla {u_name}, bu işlemi çözemedim. Sayıları doğru yazdığına emin misin şef?")
+            st.markdown(cevap)
+            st.session_state.mesajlar.append({"rol": "assistant", "icerik": cevap})
 
-# --- MOD 3: GÖRSEL OLUŞTUR (HAYAL ET) ---
-elif mod == "🎨 Görsel Oluştur (Hayal Et)":
-    st.write(f"Hayal et {u_name}, ben senin için betimleyeyim! Ne istersin?")
-    prompt = st.text_input("Hayalini buraya yaz:", key="v51_img")
-    
-    if prompt:
-        with st.spinner("Hayalini dijital dünyaya aktarıyorum..."):
-            time.sleep(2)
-            st.image(f"https://loremflickr.com/800/400/{prompt}", caption=f"Cnclime'ın {u_name} için hayal ettiği: {prompt}")
-            st.success(f"🤖 **Cnclime:** Nasıl olmuş {u_name}? Senin hayalin benim gerçeğim!")
-
-# --- MOD 4: AKILLI ARAŞTIRMA (SOHBETLİ) ---
-elif mod == "🔍 Akıllı Araştırma (Sohbetli)":
-    st.write(f"Merak ettiğin ne varsa sor {u_name}, seninle konuşarak anlatacağım!")
-    ara = st.text_input("Neyi öğrenelim?", key="v51_ara")
-    
-    if ara:
-        with st.spinner("Zihnimi ve verileri birleştiriyorum..."):
-            try:
-                res = wikipedia.summary(wikipedia.search(ara)[0], sentences=3)
-                st.info(f"🤖 **Cnclime:** Bak {u_name}, bu {ara} mevzusu aslında şöyle: {res}")
-            except:
-                st.error(f"🤖 **Cnclime:** {u_name}, bunu bulamadım ama bence senin bildiğin daha doğrudur!")
-
-# --- MOD 5: EKİP ---
-elif mod == "👥 Ekip":
-    st.success(f"🚀 **Cnclime Elite Team - v51**\n**👑 Mehmet Emin** (Lider) | **🔥 Emre Can** | **⚡ Ömer Eymen** | **🌟 Yunus Emre**")
-
-st.divider()
-st.caption(f"© 2026 Cnclime AI v51 | Tam Kapasite | Kullanıcı: {u_name}")
